@@ -226,23 +226,4 @@ Approximate **us-east-1** prices; verify with the [AWS Pricing Calculator](https
 | ECR | ~$0.10/GB-month. The lifecycle policy limits growth |
 | CloudWatch Logs | Ingestion + storage; set retention |
 
-To save money: scale the service to 0 or delete the ALB/NAT when not demoing.
-
 ---
-
-## 12. Cleanup
-
-Delete in this order:
-
-1. CodePipeline pipeline and its S3 artifact bucket (empty it first)
-2. CodeBuild project
-3. ECS service (set desired count to 0, then delete), then the cluster
-4. Deregister task definition revisions
-5. ALB listener → ALB → target group
-6. ECR repository (`aws ecr delete-repository --repository-name ecs-cicd-demo --force`)
-7. CloudWatch log groups (`/ecs/ecs-cicd-demo`, `/aws/codebuild/*`)
-8. IAM roles and policies
-9. Security groups, then NAT Gateway (release its Elastic IP), subnets, VPC
-10. GitHub CodeStar connection
-
-Check **Billing → Cost Explorer** the next day to confirm nothing is still running.
