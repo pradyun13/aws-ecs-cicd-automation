@@ -4,8 +4,6 @@ Automated container deployment pipeline using **GitHub, AWS CodePipeline, CodeBu
 
 Every `git push` to `main` builds a Docker image, pushes it to Amazon ECR tagged with the commit SHA, and rolls it out to an ECS Fargate service behind an Application Load Balancer, with no manual steps.
 
-> **Note:** Replace placeholders (`<ACCOUNT_ID>`, `<REGION>`, ARNs) with your own values. Where a section says what was implemented, make sure it matches your build.
-
 ![Architecture](architecture/architecture-diagram.png)
 
 ---
@@ -140,8 +138,6 @@ See [`cicd/buildspec.yml`](cicd/buildspec.yml). It covers:
 | **Pushes to ECR** | `docker push` in `post_build` |
 | **Generates deployment artifacts** | `imagedefinitions.json` (`[{"name":"app","imageUri":"..."}]`) |
 
-CodeBuild project settings that matter: **Privileged mode ON** (needed for Docker), environment variables `AWS_ACCOUNT_ID`, `AWS_DEFAULT_REGION`, `ECR_REPO_NAME`, `CONTAINER_NAME`, and **Buildspec name** `cicd/buildspec.yml`.
-
 ---
 
 ## 6. ECS Task Definition
@@ -250,7 +246,3 @@ Delete in this order:
 10. GitHub CodeStar connection
 
 Check **Billing → Cost Explorer** the next day to confirm nothing is still running.
-
-## License
-
-MIT
