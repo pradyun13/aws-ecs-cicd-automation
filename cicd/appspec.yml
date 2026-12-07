@@ -1,0 +1,13 @@
+# Used ONLY for the optional CodeDeploy blue/green variant (ECS deployment controller = CODE_DEPLOY).
+# The default pipeline in this repo uses the standard ECS rolling update via imagedefinitions.json,
+# which does not need this file. See README "Deployment strategies".
+version: 0.0
+Resources:
+  - TargetService:
+      Type: AWS::ECS::Service
+      Properties:
+        TaskDefinition: "<TASK_DEFINITION>"   # replaced by CodePipeline (Amazon ECS Blue/Green action)
+        LoadBalancerInfo:
+          ContainerName: "app"
+          ContainerPort: 5000
+        PlatformVersion: "LATEST"

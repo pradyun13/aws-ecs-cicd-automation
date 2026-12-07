@@ -1,0 +1,18 @@
+# Local development / smoke test:  docker compose -f docker/docker-compose.yml up --build
+services:
+  app:
+    build:
+      context: ../application
+    image: ecs-cicd-demo:local
+    ports:
+      - "8080:5000"
+    environment:
+      APP_ENV: local
+      APP_VERSION: local
+      PORT: "5000"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped

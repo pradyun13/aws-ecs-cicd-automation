@@ -1,0 +1,58 @@
+version: 0.2
+
+# CodeBuild project requirements:
+#   - Environment: Linux, "Privileged" mode ENABLED (needed to run the Docker daemon)
+#   - Environment variables:
+#       AWS_ACCOUNT_ID, AWS_DEFAULT_REGION, ECR_REPO_NAME, CONTAINER_NAME
+#   - Service role: ECR push permissions + CloudWatch Logs (see infrastructure/iam-roles.md)
+
+env:
+  variables:
+    CONTAINER_NAME: "app"
+    ECR_REPO_NAME: "ecs-cicd-demo"
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+    commands:
+      - echo "Installing test dependencies"
+      - pip install -r application/requirements.txt pytest
+
+  pre_build:
+    commands:
+      - echo "Authenticating with Amazon ECR"
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+      - REPOSITORY_URI=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$ECR_REPO_NAME
+      # Immutable tag = first 7 chars of the commit SHA that triggered the pipeline
+      - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c 1-7)
+      - echo "Image tag is $IMAGE_TAG"
+
+  build:
+    commands:
+      - echo "Build started on $(date)"
+      - docker build --build-arg APP_VERSION=$IMAGE_TAG -t $REPOSITORY_URI:latest ./application
+      - docker tag $REPOSITORY_URI:latest $REPOSITORY_URI:$IMAGE_TAG
+
+  post_build:
+    commands:
+      - echo "Pushing image to ECR"
+      - docker push $REPOSITORY_URI:$IMAGE_TAG
+      - docker push $REPOSITORY_URI:latest
+      - echo "Generating deployment artifacts"
+      # Used by the CodePipeline "Amazon ECS" deploy action (rolling update)
+      - printf '[{"name":"%s","imageUri":"%s"}]' $CONTAINER_NAME $REPOSITORY_URI:$IMAGE_TAG > imagedefinitions.json
+      - cat imagedefinitions.json
+      # Used only by the CodeDeploy blue/green variant: inject the new image into the task definition
+      - sed -i "s|<IMAGE_URI>|$REPOSITORY_URI:$IMAGE_TAG|g; s|<ACCOUNT_ID>|$AWS_ACCOUNT_ID|g; s|<REGION>|$AWS_DEFAULT_REGION|g" ecs/task-definition.json
+
+artifacts:
+  files:
+    - imagedefinitions.json
+    - ecs/task-definition.json
+    - cicd/appspec.yml
+  discard-paths: no
+
+cache:
+  paths:
+    - '/root/.cache/pip/**/*'
